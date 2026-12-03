@@ -3,7 +3,11 @@
 Control the Mackie **DLZ Creator** and **DLZ Creator XS** over the mixer's
 Socket.IO interface. No firmware modification or additional service is required.
 
-Requires Companion 5.1.2 or later (module API 1.15, Node 22 runtime).
+Requires Companion 5.1.2 or later (module API 2.2, Node 22 runtime).
+
+API 2 expression options are supported without changing existing action,
+feedback or variable ids. Presets use the API 2 section structure. Queued actions
+that Companion cancels are discarded before they are sent to the mixer.
 
 ## Configuration
 

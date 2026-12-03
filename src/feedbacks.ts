@@ -67,7 +67,7 @@ export function GetFeedbacks(state: DlzState, connection?: DlzConnection): Compa
 				{ type: 'dropdown', id: 'channel', label: 'Input', choices: getInputChannelChoices(model), default: 'i.0.' },
 			],
 			defaultStyle: { bgcolor: COLOR_YELLOW, color: COLOR_BLACK },
-			callback: (event) => state.getBool(`${event.options.channel}autogain`),
+			callback: (event) => state.getBool(`${event.options.channel as string}autogain`),
 		},
 		channel_mixminus: {
 			type: 'boolean',
@@ -77,7 +77,7 @@ export function GetFeedbacks(state: DlzState, connection?: DlzConnection): Compa
 				{ type: 'dropdown', id: 'channel', label: 'Channel', choices: getAllChannelChoices(model), default: 'i.0.' },
 			],
 			defaultStyle: { bgcolor: COLOR_GREEN, color: COLOR_BLACK },
-			callback: (event) => state.getBool(`${event.options.channel}mixminus`),
+			callback: (event) => state.getBool(`${event.options.channel as string}mixminus`),
 		},
 		storage_available: {
 			type: 'boolean',
@@ -599,6 +599,7 @@ export function GetFeedbacks(state: DlzState, connection?: DlzConnection): Compa
 		// ── Channel Color ─────────────────────────────────────────────
 		channel_color: {
 			type: 'advanced',
+			affectedProperties: ['bgcolor', 'color'],
 			name: 'Channel: Show Color',
 			description: 'Set button background to the channel color',
 			options: [
@@ -629,6 +630,7 @@ export function GetFeedbacks(state: DlzState, connection?: DlzConnection): Compa
 		// ── Channel Fader Level Text ──────────────────────────────────
 		channel_fader_level: {
 			type: 'advanced',
+			affectedProperties: ['text'],
 			name: 'Channel: Fader Level Display',
 			description: 'Show the current fader level in dB as button text',
 			options: [
@@ -651,6 +653,7 @@ export function GetFeedbacks(state: DlzState, connection?: DlzConnection): Compa
 		// ── Input Gain Display ────────────────────────────────────────
 		input_gain_level: {
 			type: 'advanced',
+			affectedProperties: ['text'],
 			name: 'Input: Gain Level Display',
 			description: 'Show the current input gain in dB as button text',
 			options: [
@@ -774,7 +777,11 @@ export function GetFeedbacks(state: DlzState, connection?: DlzConnection): Compa
 		} else if (feedback.type === 'advanced') {
 			const callback = feedback.callback
 			feedback.callback = (event, context): ReturnType<typeof callback> =>
-				state.available ? callback(event, context) : { text: '', bgcolor: COLOR_GRAY, color: COLOR_WHITE }
+				state.available
+					? callback(event, context)
+					: id === 'channel_color'
+						? { bgcolor: COLOR_GRAY, color: COLOR_WHITE }
+						: { text: '' }
 		}
 	}
 	return feedbacks

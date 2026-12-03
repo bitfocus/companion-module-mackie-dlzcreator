@@ -1,13 +1,17 @@
-import { Regex, type SomeCompanionConfigField } from '@companion-module/base'
+import { type InstanceTypes, type SomeCompanionConfigField } from '@companion-module/base'
 import { DEFAULT_PORT } from './constants.js'
 
 export type ModelSelection = 'auto' | 'dlz-creator' | 'dlz-creator-xs'
 
-export interface ModuleConfig {
+export type ModuleConfig = {
 	bonjourHost: string | null
 	host: string
 	port: number
 	model: ModelSelection
+}
+
+export interface ModuleTypes extends InstanceTypes {
+	config: ModuleConfig
 }
 
 export function GetConfigFields(): SomeCompanionConfigField[] {
@@ -33,10 +37,9 @@ export function GetConfigFields(): SomeCompanionConfigField[] {
 		{
 			type: 'textinput',
 			id: 'host',
-			label: 'IP Address',
+			label: 'IP Address or Hostname',
 			width: 6,
 			default: '',
-			regex: Regex.IP,
 			isVisibleExpression: '!$(options:bonjourHost)',
 		},
 		{

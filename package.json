@@ -1,6 +1,6 @@
 {
 	"name": "mackie-dlzcreator",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"main": "dist/main.js",
 	"type": "module",
 	"scripts": {
@@ -23,16 +23,16 @@
 		"url": "https://github.com/bitfocus/companion-module-mackie-dlzcreator/issues"
 	},
 	"engines": {
-		"node": "^22.20"
+		"node": "^22.22"
 	},
 	"dependencies": {
-		"@companion-module/base": "~1.15.1",
+		"@companion-module/base": "~2.2.2",
 		"socket.io-client": "^4.8.4"
 	},
 	"devDependencies": {
-		"@companion-module/tools": "patch:@companion-module/tools@npm%3A2.9.1#~/.yarn/patches/@companion-module-tools-npm-2.9.1-c1756a9632.patch",
+		"@companion-module/tools": "patch:@companion-module/tools@npm%3A3.2.1#~/.yarn/patches/@companion-module-tools-npm-3.2.1-907d840f62.patch",
 		"@types/node": "^22.20.7",
-		"eslint": "^9.39.5",
+		"eslint": "^10.16.0",
 		"husky": "^9.1.7",
 		"lint-staged": "^16.4.0",
 		"prettier": "^3.10.2",

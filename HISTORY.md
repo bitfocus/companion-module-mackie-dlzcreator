@@ -1,5 +1,18 @@
 # History
 
+## v1.2.0
+
+- Migrate to the latest stable Companion module API 2.2.2 and module tools 3.2.1
+- Export the module class and upgrade scripts using the API 2 entrypoint contract
+- Register object-based variable definitions and structured simple presets with stable existing ids
+- Use the shared InstanceTypes schema, ESM NodeNext resolution and the required connection manifest type
+- Use explicit check-all feedback calls and declare advanced feedback affected properties, including disconnected states
+- Respect Companion's cancellation signal before executing queued actions
+- Remove the deprecated IP regex and allow hostnames in manual connection configuration
+- Update to ESLint 10 and replace the old build-tools patch with the equivalent tar 8 compatibility fix for tools 3.2.1
+- Add API 2 host lifecycle, preset structure, advanced feedback and cancellation regression tests
+- Retain the Node 22 runtime; require Node 22.22+ for development and Companion 5.1.2+ for use
+
 ## v1.1.0
 
 - Wait for a full mixer snapshot before enabling control; invalidate stale state on disconnect

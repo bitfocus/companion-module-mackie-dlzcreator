@@ -35,7 +35,7 @@ test('excludes known unsupported mute and solo channels, including saved actions
 	await context.run('channel_solo', { channel: 'm.', value: '1' })
 	assert.equal(context.sent.length, 0)
 	for (const model of Object.values(ModelType)) {
-		const presets = GetPresets(model)
+		const { presets } = GetPresets(model)
 		assert.equal(presets.s_mute, undefined)
 		assert.equal(presets.m_solo, undefined)
 	}
@@ -182,6 +182,18 @@ test('drops queued actions belonging to a previous connection session', async ()
 	const pending = context.run('channel_mute', { channel: 'i.0.', value: 'toggle' })
 	context.connection.session = 2
 	await pending
+	assert.equal(context.sent.length, 0)
+})
+
+test('API 2 cancellation discards queued actions before they reach the mixer', async () => {
+	const context = fixture()
+	const controller = new AbortController()
+	const action = context.actions.channel_mute.callback(
+		{ options: { channel: 'i.0.', value: '1' } },
+		{ signal: controller.signal },
+	)
+	controller.abort()
+	await action
 	assert.equal(context.sent.length, 0)
 })
 

@@ -1,15 +1,15 @@
-import { InstanceBase, InstanceStatus, runEntrypoint, type SomeCompanionConfigField } from '@companion-module/base'
-import { GetConfigFields, type ModuleConfig } from './config.js'
+import { InstanceBase, InstanceStatus, type SomeCompanionConfigField } from '@companion-module/base'
+import { GetConfigFields, type ModuleConfig, type ModuleTypes } from './config.js'
 import { DlzConnection } from './connection.js'
 import { DlzState } from './state.js'
 import { GetActions } from './actions.js'
 import { GetFeedbacks } from './feedbacks.js'
 import { GetVariableDefinitions, GetVariableValues } from './variables.js'
 import { GetPresets } from './presets.js'
-import { UpgradeScripts } from './upgrades.js'
+export { UpgradeScripts } from './upgrades.js'
 import { DEFAULT_PORT } from './constants.js'
 
-class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
+export default class DlzCreatorInstance extends InstanceBase<ModuleTypes> {
 	private connection!: DlzConnection
 	private state!: DlzState
 	private variableUpdateTimer: ReturnType<typeof setInterval> | null = null
@@ -23,7 +23,7 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 			(data) => this.onStateUpdate(data),
 			(ready) => {
 				this.state.setAvailable(ready)
-				this.checkFeedbacks()
+				this.checkAllFeedbacks()
 				this.updateVariableValues()
 			},
 		)
@@ -96,7 +96,8 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 		if (changedKeys.length === 0) return
 
 		// Check feedbacks for relevant changes
-		this.checkFeedbacks(...this.getAffectedFeedbacks(changedKeys))
+		const affectedFeedbacks = this.getAffectedFeedbacks(changedKeys)
+		if (affectedFeedbacks.length) this.checkFeedbacks(affectedFeedbacks[0], ...affectedFeedbacks.slice(1))
 
 		// Update variables
 		this.updateVariableValues()
@@ -109,7 +110,8 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 		this.setActionDefinitions(GetActions(this.connection, this.state, this))
 		this.setFeedbackDefinitions(GetFeedbacks(this.state, this.connection))
 		this.setVariableDefinitions(GetVariableDefinitions(model))
-		this.setPresetDefinitions(GetPresets(model))
+		const presets = GetPresets(model)
+		this.setPresetDefinitions(presets.structure, presets.presets)
 
 		this.updateVariableValues()
 	}
@@ -176,5 +178,3 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 		return Array.from(feedbacks)
 	}
 }
-
-runEntrypoint(DlzCreatorInstance, UpgradeScripts)

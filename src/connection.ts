@@ -1,7 +1,7 @@
 import { InstanceStatus, type InstanceBase } from '@companion-module/base'
 import { io, Socket } from 'socket.io-client'
 import { SOCKET_EVENT, RECONNECT_INTERVAL } from './constants.js'
-import type { ModuleConfig } from './config.js'
+import type { ModuleTypes } from './config.js'
 
 export type StateUpdateCallback = (data: Record<string, any>) => void
 
@@ -21,7 +21,7 @@ function isRecord(value: unknown): value is Record<string, any> {
  */
 export class DlzConnection {
 	private socket: Socket | null = null
-	private instance: InstanceBase<ModuleConfig>
+	private instance: InstanceBase<ModuleTypes>
 	private onStateUpdate: StateUpdateCallback
 	private _connected = false
 	private _ready = false
@@ -58,7 +58,7 @@ export class DlzConnection {
 	}
 
 	constructor(
-		instance: InstanceBase<ModuleConfig>,
+		instance: InstanceBase<ModuleTypes>,
 		onStateUpdate: StateUpdateCallback,
 		private onAvailabilityChange: (ready: boolean) => void = () => {},
 		private createSocket: typeof io = io,

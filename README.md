@@ -46,7 +46,7 @@ buttons keep their configured values, but the outgoing values are now corrected.
 
 - Mackie DLZ Creator or DLZ Creator XS running firmware with web UI
 - Network connectivity between Companion and the mixer (same subnet)
-- [Bitfocus Companion](https://bitfocus.io/companion) v5.1.2 or later (module API 1.15)
+- [Bitfocus Companion](https://bitfocus.io/companion) v5.1.2 or later (module API 2.2)
 
 ## Development
 

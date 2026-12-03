@@ -1,14 +1,14 @@
 import type { InstanceBase } from '@companion-module/base'
 import { ModelType, MODEL_CONFIGS } from './constants.js'
 import type { ModelConfig } from './constants.js'
-import type { ModuleConfig, ModelSelection } from './config.js'
+import type { ModuleTypes, ModelSelection } from './config.js'
 
 /**
  * Flat key-value state store mirroring the DLZ Creator's internal state.
  */
 export class DlzState {
 	private state: Map<string, any> = new Map()
-	private instance: InstanceBase<ModuleConfig>
+	private instance: InstanceBase<ModuleTypes>
 	private _model: ModelType = ModelType.DlzCreator
 	private _initialized = false
 	private _modelOverride: ModelSelection = 'auto'
@@ -26,7 +26,7 @@ export class DlzState {
 		}
 	}
 
-	constructor(instance: InstanceBase<ModuleConfig>) {
+	constructor(instance: InstanceBase<ModuleTypes>) {
 		this.instance = instance
 	}
 

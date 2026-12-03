@@ -1,4 +1,4 @@
-import type { CompanionVariableDefinition, CompanionVariableValues } from '@companion-module/base'
+import type { CompanionVariableDefinitions, CompanionVariableValues } from '@companion-module/base'
 import type { DlzState } from './state.js'
 import {
 	ModelType,
@@ -15,9 +15,9 @@ import { formatDb, formatTime } from './utils.js'
 /**
  * Build all variable definitions for the current model.
  */
-export function GetVariableDefinitions(model: ModelType): CompanionVariableDefinition[] {
+export function GetVariableDefinitions(model: ModelType): CompanionVariableDefinitions {
 	const cfg = MODEL_CONFIGS[model]
-	const vars: CompanionVariableDefinition[] = []
+	const vars: { variableId: string; name: string }[] = []
 
 	// ── Per-channel variables ─────────────────────────────────────────
 	const channels = getAvailableChannels(model)
@@ -108,7 +108,7 @@ export function GetVariableDefinitions(model: ModelType): CompanionVariableDefin
 	// ── Fade control ──────────────────────────────────────────────────
 	vars.push({ variableId: 'fade_enabled', name: 'Fade Control: Enabled' })
 
-	return vars
+	return Object.fromEntries(vars.map(({ variableId, name }) => [variableId, { name }]))
 }
 
 // ── State text look-ups ───────────────────────────────────────────────

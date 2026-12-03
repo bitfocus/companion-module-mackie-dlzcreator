@@ -1,4 +1,5 @@
 {
+	"type": "connection",
 	"id": "mackie-dlzcreator",
 	"name": "mackie-dlzcreator",
 	"shortname": "dlzcreator",

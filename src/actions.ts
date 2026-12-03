@@ -1,7 +1,7 @@
 import type { CompanionActionDefinitions, InstanceBase } from '@companion-module/base'
 import type { DlzConnection } from './connection.js'
 import type { DlzState } from './state.js'
-import type { ModuleConfig } from './config.js'
+import type { ModuleTypes } from './config.js'
 import { clamp, VtoMix, MixToV } from './utils.js'
 import {
 	getAllChannelChoices,
@@ -47,16 +47,17 @@ function resolveToggle(actionValue: string, currentState: any): number {
 export function GetActions(
 	connection: DlzConnection,
 	state: DlzState,
-	instance: InstanceBase<ModuleConfig>,
+	instance: InstanceBase<ModuleTypes>,
 ): CompanionActionDefinitions {
 	const model = state.model
-	type ActionDefinition = NonNullable<CompanionActionDefinitions[string]>
+	type ActionDefinition = Exclude<CompanionActionDefinitions[string], false | undefined>
 	const nameOption: ActionDefinition['options'][number] = { type: 'textinput', id: 'name', label: 'Name', default: '' }
 	const confirmOption: ActionDefinition['options'][number] = {
 		type: 'checkbox',
 		id: 'confirm',
 		label: 'Confirm deletion',
 		default: false,
+		disableAutoExpression: true,
 	}
 	const padOptions: ActionDefinition['options'] = [
 		{ type: 'dropdown', id: 'pad', label: 'Pad', choices: getPadChoices(), default: '0' },
@@ -2059,7 +2060,10 @@ export function GetActions(
 				{ type: 'dropdown', id: 'mode', label: 'Mode', choices: getPadModeChoices(), default: '0' },
 			],
 			callback: async (action) => {
-				connection.setState(`B.${state.getNumber('bank')}.${action.options.pad}.mode`, Number(action.options.mode))
+				connection.setState(
+					`B.${state.getNumber('bank')}.${action.options.pad as string}.mode`,
+					Number(action.options.mode),
+				)
 			},
 		},
 		pad_control_mode: {
@@ -2076,7 +2080,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				connection.setState(
-					`B.${state.getNumber('bank')}.${action.options.pad}.ctrl.mode`,
+					`B.${state.getNumber('bank')}.${action.options.pad as string}.ctrl.mode`,
 					action.options.mode as string,
 				)
 			},
@@ -2089,7 +2093,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				connection.sendCommand('SAMPLE_LOAD', {
-					bankKey: `B.${state.getNumber('bank')}.${action.options.pad}.`,
+					bankKey: `B.${state.getNumber('bank')}.${action.options.pad as string}.`,
 					path: action.options.path,
 				})
 			},
@@ -2100,7 +2104,7 @@ export function GetActions(
 				{ type: 'dropdown', id: 'channel', label: 'Input', choices: getInputChannelChoices(model), default: 'i.0.' },
 			],
 			callback: async (action) => {
-				connection.setState(`${action.options.channel}autogain`, 1)
+				connection.setState(`${action.options.channel as string}autogain`, 1)
 			},
 		},
 		channel_mixminus: {
@@ -2120,7 +2124,7 @@ export function GetActions(
 				{ type: 'dropdown', id: 'value', label: 'Action', choices: getOnOffToggleChoices(), default: 'toggle' },
 			],
 			callback: async (action) => {
-				const key = `${action.options.channel}mixminus`
+				const key = `${action.options.channel as string}mixminus`
 				connection.setState(key, resolveToggle(action.options.value as string, state.get(key)))
 			},
 		},
@@ -2157,6 +2161,7 @@ export function GetActions(
 		if (!definition) continue
 		const callback = definition.callback
 		definition.callback = async (action, context) => {
+			if (context.signal?.aborted) return
 			if (!connection.ready) {
 				instance.log('warn', `${definition.name}: mixer is not synchronized`)
 				return
@@ -2164,7 +2169,7 @@ export function GetActions(
 			const session = connection.session
 			const priority = ['pad_release', 'pad_stop', 'rec_stop', 'player_stop', 'bt_pair_cancel'].includes(id)
 			const execute = async (): Promise<void> => {
-				if (!connection.ready || connection.session !== session) return
+				if (!connection.ready || connection.session !== session || context.signal?.aborted) return
 				for (const option of definition.options) {
 					if (!('id' in option)) continue
 					const value = action.options[option.id]
@@ -2188,12 +2193,13 @@ export function GetActions(
 					if (
 						option.type === 'textinput' &&
 						['name', 'newName'].includes(option.id) &&
-						(!String(value).trim() || /[/\\]/.test(String(value)))
+						(typeof value !== 'string' || !value.trim() || /[/\\]/.test(value))
 					) {
 						throw new Error(`A nonempty name without path separators is required: ${option.id}`)
 					}
 					if (option.type === 'textinput' && option.id === 'path') {
-						const path = String(value)
+						if (typeof value !== 'string') throw new Error('A media path must be a string')
+						const path = value
 						if (
 							!(id === 'media_directory' && path === '') &&
 							(!/^(usb|sd):[\\/]/i.test(path) || path.split(/[\\/]/).includes('..') || /\.upd(?:$|[\\/])/i.test(path))
@@ -2207,7 +2213,7 @@ export function GetActions(
 					}
 				}
 				if (!priority && connection.pendingWrites) await connection.synchronize()
-				if (!connection.ready || connection.session !== session) return
+				if (!connection.ready || connection.session !== session || context.signal?.aborted) return
 				await callback(action, context)
 				if (!priority && connection.pendingWrites) await connection.synchronize()
 			}

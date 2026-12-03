@@ -1,5 +1,6 @@
-import { combineRgb, type CompanionPresetDefinitions } from '@companion-module/base'
+import { combineRgb, type CompanionPresetDefinitions, type CompanionPresetSection } from '@companion-module/base'
 import type { ModelType } from './constants.js'
+import type { ModuleTypes } from './config.js'
 import { MODEL_CONFIGS, getAvailableChannels, ChannelType } from './constants.js'
 
 const COLOR_WHITE = combineRgb(255, 255, 255)
@@ -11,9 +12,16 @@ const COLOR_ORANGE = combineRgb(255, 128, 0)
 const COLOR_BLUE = combineRgb(0, 128, 255)
 const COLOR_GRAY = combineRgb(64, 64, 64)
 
-export function GetPresets(model: ModelType): CompanionPresetDefinitions {
+type CategorizedPreset = Extract<CompanionPresetDefinitions<ModuleTypes>[string], { type: 'simple' }> & {
+	category: string
+}
+
+export function GetPresets(model: ModelType): {
+	structure: CompanionPresetSection<ModuleTypes>[]
+	presets: CompanionPresetDefinitions<ModuleTypes>
+} {
 	const cfg = MODEL_CONFIGS[model]
-	const presets: CompanionPresetDefinitions = {}
+	const presets: Record<string, CategorizedPreset> = {}
 	const channels = getAvailableChannels(model)
 
 	// ── Per-channel Mute buttons ──────────────────────────────────────
@@ -22,7 +30,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 		const p = ch.prefix.replace(/\./g, '_').replace(/_$/, '')
 
 		presets[`${p}_mute`] = {
-			type: 'button',
+			type: 'simple',
 			category: 'Channel Mute',
 			name: `${ch.label} Mute`,
 			style: {
@@ -57,7 +65,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 		const p = ch.prefix.replace(/\./g, '_').replace(/_$/, '')
 
 		presets[`${p}_solo`] = {
-			type: 'button',
+			type: 'simple',
 			category: 'Channel Solo',
 			name: `${ch.label} Solo`,
 			style: {
@@ -87,7 +95,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 		const p = ch.prefix.replace(/\./g, '_').replace(/_$/, '')
 
 		presets[`${p}_fader`] = {
-			type: 'button',
+			type: 'simple',
 			category: 'Channel Fader',
 			name: `${ch.label} Fader`,
 			style: {
@@ -117,7 +125,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 		const p = ch.prefix.replace(/\./g, '_').replace(/_$/, '')
 
 		presets[`${p}_gain`] = {
-			type: 'button',
+			type: 'simple',
 			category: 'Input Gain',
 			name: `${ch.label} Gain`,
 			style: {
@@ -146,7 +154,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 		const p = ch.prefix.replace(/\./g, '_').replace(/_$/, '')
 
 		presets[`${p}_phantom`] = {
-			type: 'button',
+			type: 'simple',
 			category: 'Phantom Power',
 			name: `${ch.label} 48V`,
 			style: {
@@ -173,7 +181,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── Recording ─────────────────────────────────────────────────────
 	presets['rec_toggle'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Recording',
 		name: 'Record Toggle',
 		style: {
@@ -203,7 +211,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 	}
 
 	presets['rec_time'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Recording',
 		name: 'Record Time',
 		style: {
@@ -229,7 +237,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── Media Player ──────────────────────────────────────────────────
 	presets['player_play'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Media Player',
 		name: 'Play',
 		style: {
@@ -254,7 +262,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 	}
 
 	presets['player_stop'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Media Player',
 		name: 'Stop',
 		style: {
@@ -273,7 +281,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 	}
 
 	presets['player_pause'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Media Player',
 		name: 'Pause',
 		style: {
@@ -298,7 +306,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 	}
 
 	presets['player_next'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Media Player',
 		name: 'Next Track',
 		style: {
@@ -317,7 +325,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 	}
 
 	presets['player_prev'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Media Player',
 		name: 'Previous Track',
 		style: {
@@ -336,7 +344,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 	}
 
 	presets['player_info'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Media Player',
 		name: 'Now Playing',
 		style: {
@@ -363,7 +371,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 	// ── Sample Pads ───────────────────────────────────────────────────
 	for (let pad = 0; pad < cfg.sample; pad++) {
 		presets[`pad_${pad}`] = {
-			type: 'button',
+			type: 'simple',
 			category: 'Sample Pads',
 			name: `Pad ${pad + 1}`,
 			style: {
@@ -390,7 +398,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── Bluetooth ─────────────────────────────────────────────────────
 	presets['bt_status'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Bluetooth',
 		name: 'Bluetooth Status',
 		style: {
@@ -421,7 +429,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── AutoMix ───────────────────────────────────────────────────────
 	presets['automix_global'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'AutoMix',
 		name: 'AutoMix Global',
 		style: {
@@ -447,7 +455,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── Censor Bleep ──────────────────────────────────────────────────
 	presets['censor'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Utilities',
 		name: 'Censor Bleep',
 		style: {
@@ -473,7 +481,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── Auto-Ducking ──────────────────────────────────────────────────
 	presets['auto_ducking'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Utilities',
 		name: 'Auto-Ducking',
 		style: {
@@ -499,7 +507,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── Snapshot ───────────────────────────────────────────────────────
 	presets['snap_info'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Snapshots',
 		name: 'Current Snapshot',
 		style: {
@@ -518,7 +526,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 	}
 
 	presets['snap_reset'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'Snapshots',
 		name: 'Reset Snapshot',
 		style: {
@@ -538,7 +546,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── System Info ───────────────────────────────────────────────────
 	presets['system_info'] = {
-		type: 'button',
+		type: 'simple',
 		category: 'System',
 		name: 'System Info',
 		style: {
@@ -564,7 +572,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 		['state_refresh', 'Refresh Mixer State', 'System'],
 	]) {
 		presets[id] = {
-			type: 'button',
+			type: 'simple',
 			category,
 			name,
 			style: { text: name, size: 'auto', color: COLOR_WHITE, bgcolor: COLOR_GRAY },
@@ -573,13 +581,24 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 		}
 	}
 	for (const preset of Object.values(presets)) {
-		if (preset?.type === 'button' && typeof preset.style.text === 'string') {
+		if (preset?.type === 'simple' && typeof preset.style.text === 'string') {
 			preset.style.text = preset.style.text
 				.replaceAll('$(dlzcreator:', '$(this:')
 				.replaceAll('$(mackie-dlzcreator:', '$(this:')
 		}
 	}
-	return presets
+	const definitions: CompanionPresetDefinitions<ModuleTypes> = {}
+	const sections = new Map<string, { id: string; name: string; definitions: string[] }>()
+	for (const [id, { category, ...preset }] of Object.entries(presets)) {
+		definitions[id] = preset
+		let section = sections.get(category)
+		if (!section) {
+			section = { id: category.toLowerCase().replaceAll(' ', '-'), name: category, definitions: [] }
+			sections.set(category, section)
+		}
+		section.definitions.push(id)
+	}
+	return { structure: [...sections.values()], presets: definitions }
 }
 
 /** Helper to get the instance label for variable references in presets. */
