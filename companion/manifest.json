@@ -3,7 +3,7 @@
 	"name": "mackie-dlzcreator",
 	"shortname": "dlzcreator",
 	"description": "Control Mackie DLZ Creator and DLZ Creator XS digital mixers",
-	"version": "1.0.5",
+	"version": "0.0.0",
 	"license": "MIT",
 	"repository": "git+https://github.com/bitfocus/companion-module-mackie-dlzcreator.git",
 	"bugs": "https://github.com/bitfocus/companion-module-mackie-dlzcreator/issues",
@@ -17,7 +17,7 @@
 	"runtime": {
 		"type": "node22",
 		"api": "nodejs-ipc",
-		"apiVersion": "1.14.0",
+		"apiVersion": "0.0.0",
 		"entrypoint": "../dist/main.js"
 	},
 	"manufacturer": "Mackie",

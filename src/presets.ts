@@ -18,6 +18,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── Per-channel Mute buttons ──────────────────────────────────────
 	for (const ch of channels) {
+		if (ch.type === ChannelType.Sample) continue
 		const p = ch.prefix.replace(/\./g, '_').replace(/_$/, '')
 
 		presets[`${p}_mute`] = {
@@ -52,6 +53,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 
 	// ── Per-channel Solo buttons ──────────────────────────────────────
 	for (const ch of channels) {
+		if (ch.type === ChannelType.Master) continue
 		const p = ch.prefix.replace(/\./g, '_').replace(/_$/, '')
 
 		presets[`${p}_solo`] = {
@@ -373,7 +375,7 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 			steps: [
 				{
 					down: [{ actionId: 'pad_trigger', options: { pad: String(pad) } }],
-					up: [],
+					up: [{ actionId: 'pad_release', options: { pad: String(pad) } }],
 				},
 			],
 			feedbacks: [
@@ -554,6 +556,29 @@ export function GetPresets(model: ModelType): CompanionPresetDefinitions {
 		feedbacks: [],
 	}
 
+	for (const [id, name, category] of [
+		['rec_continue', 'Continue Recording', 'Recording'],
+		['pad_stop', 'Stop All Pads', 'Sample Pads'],
+		['bt_pair_cancel', 'Cancel Pairing', 'Bluetooth'],
+		['snap_list', 'Refresh Snapshot List', 'Snapshots'],
+		['state_refresh', 'Refresh Mixer State', 'System'],
+	]) {
+		presets[id] = {
+			type: 'button',
+			category,
+			name,
+			style: { text: name, size: 'auto', color: COLOR_WHITE, bgcolor: COLOR_GRAY },
+			steps: [{ down: [{ actionId: id, options: {} }], up: [] }],
+			feedbacks: [{ feedbackId: 'connection_ready', options: {}, style: { bgcolor: COLOR_GREEN } }],
+		}
+	}
+	for (const preset of Object.values(presets)) {
+		if (preset?.type === 'button' && typeof preset.style.text === 'string') {
+			preset.style.text = preset.style.text
+				.replaceAll('$(dlzcreator:', '$(this:')
+				.replaceAll('$(mackie-dlzcreator:', '$(this:')
+		}
+	}
 	return presets
 }
 

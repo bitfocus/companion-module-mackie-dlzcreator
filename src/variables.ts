@@ -31,16 +31,32 @@ export function GetVariableDefinitions(model: ModelType): CompanionVariableDefin
 		vars.push({ variableId: `${p}_solo`, name: `${label}: Solo` })
 		vars.push({ variableId: `${p}_color`, name: `${label}: Color` })
 		vars.push({ variableId: `${p}_proc_bypass`, name: `${label}: Processing Bypass` })
+		vars.push({ variableId: `${p}_pan`, name: `${label}: Pan (0-100)` })
+		vars.push({ variableId: `${p}_mixminus`, name: `${label}: Mix-Minus` })
 
 		if (ch.type === ChannelType.Input) {
 			vars.push({ variableId: `${p}_gain_db`, name: `${label}: Gain (dB)` })
 			vars.push({ variableId: `${p}_phantom`, name: `${label}: Phantom (48V)` })
 			vars.push({ variableId: `${p}_automix`, name: `${label}: AutoMix` })
+			vars.push({ variableId: `${p}_autogain`, name: `${label}: Auto Gain Running` })
 		}
 	}
 
 	// ── Global variables ──────────────────────────────────────────────
 	vars.push({ variableId: 'model', name: 'Detected Model' })
+	vars.push({ variableId: 'connection_ready', name: 'Connection: Synchronized' })
+	vars.push({ variableId: 'pending_writes', name: 'Connection: Writes Awaiting Readback' })
+	for (const [variableId, name] of Object.entries({
+		last_sync: 'Connection: Last State Readback (ISO Time)',
+		last_command: 'Command: Last Command',
+		command_status: 'Command: Delivery / Response Status',
+		command_result: 'Command: Last Response (JSON, Maximum 32000 Characters)',
+		command_error: 'Command: Last Error',
+		snapshot_list: 'Snapshots: Last List Response (JSON)',
+		preset_list: 'Presets: Last List Response (JSON)',
+		media_directory: 'Media: Last Directory Response (JSON)',
+	}))
+		vars.push({ variableId, name })
 	vars.push({ variableId: 'automix_global', name: 'AutoMix: Global' })
 	vars.push({ variableId: 'auto_ducking', name: 'Auto-Ducking' })
 	vars.push({ variableId: 'censor_bleep', name: 'Censor Bleep' })
@@ -148,14 +164,17 @@ export function GetVariableValues(state: DlzState): CompanionVariableValues {
 		values[`${p}_mute`] = state.getBool(ch.prefix + 'mute') ? 'ON' : 'OFF'
 		values[`${p}_solo`] = state.getBool(ch.prefix + 'solo') ? 'ON' : 'OFF'
 		const ci = state.getNumber(ch.prefix + 'color', 0)
-		values[`${p}_color`] = COLOR_LABELS[ci] ?? String(ci)
+		values[`${p}_color`] = ci === 0 ? 'Default' : (COLOR_LABELS[ci - 1] ?? String(ci))
 		values[`${p}_proc_bypass`] = state.getBool(ch.prefix + 'procBypass') ? 'ON' : 'OFF'
+		values[`${p}_pan`] = Math.round(state.getNumber(ch.prefix + 'pan', 0.5) * 100)
+		values[`${p}_mixminus`] = state.getBool(ch.prefix + 'mixminus') ? 'ON' : 'OFF'
 
 		if (ch.type === ChannelType.Input) {
 			// State stores gain in dB directly (wire format, 0-80)
 			values[`${p}_gain_db`] = formatDb(state.getNumber(ch.prefix + 'gain', 0))
 			values[`${p}_phantom`] = state.getBool(ch.prefix + 'phantom') ? 'ON' : 'OFF'
 			values[`${p}_automix`] = state.getBool(ch.prefix + 'amix') ? 'ON' : 'OFF'
+			values[`${p}_autogain`] = state.getBool(ch.prefix + 'autogain') ? 'ON' : 'OFF'
 		}
 	}
 

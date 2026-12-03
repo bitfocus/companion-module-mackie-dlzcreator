@@ -13,11 +13,20 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 	private connection!: DlzConnection
 	private state!: DlzState
 	private variableUpdateTimer: ReturnType<typeof setInterval> | null = null
+	private definitionModel: string | null = null
 
 	async init(config: ModuleConfig): Promise<void> {
 		this.state = new DlzState(this)
 		this.state.setModelOverride(config.model ?? 'auto')
-		this.connection = new DlzConnection(this, (data) => this.onStateUpdate(data))
+		this.connection = new DlzConnection(
+			this,
+			(data) => this.onStateUpdate(data),
+			(ready) => {
+				this.state.setAvailable(ready)
+				this.checkFeedbacks()
+				this.updateVariableValues()
+			},
+		)
 
 		this.updateStatus(InstanceStatus.Disconnected)
 		this.setupModuleDefinitions()
@@ -77,15 +86,14 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 	}
 
 	private onStateUpdate(data: Record<string, any>): void {
+		const wasInitialized = this.state.initialized
 		const changedKeys = this.state.update(data)
 
-		if (changedKeys.length === 0) return
-
-		// On first big state load, re-configure definitions for detected model
-		if (this.state.initialized && changedKeys.length > 10) {
+		if (this.state.initialized && (!wasInitialized || this.definitionModel !== this.state.model)) {
 			this.log('info', `Model detected: ${this.state.model}`)
 			this.setupModuleDefinitions()
 		}
+		if (changedKeys.length === 0) return
 
 		// Check feedbacks for relevant changes
 		this.checkFeedbacks(...this.getAffectedFeedbacks(changedKeys))
@@ -96,9 +104,10 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 
 	private setupModuleDefinitions(): void {
 		const model = this.state.model
+		this.definitionModel = model
 
 		this.setActionDefinitions(GetActions(this.connection, this.state, this))
-		this.setFeedbackDefinitions(GetFeedbacks(this.state))
+		this.setFeedbackDefinitions(GetFeedbacks(this.state, this.connection))
 		this.setVariableDefinitions(GetVariableDefinitions(model))
 		this.setPresetDefinitions(GetPresets(model))
 
@@ -107,7 +116,11 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 
 	private updateVariableValues(): void {
 		try {
-			this.setVariableValues(GetVariableValues(this.state))
+			const values = GetVariableValues(this.state)
+			if (!this.state.available) for (const key of Object.keys(values)) values[key] = ''
+			if (this.connection) Object.assign(values, this.connection.diagnostics)
+			values.model = this.state.model
+			this.setVariableValues(values)
 		} catch {
 			// Ignore errors during variable update (may happen during init)
 		}
@@ -127,6 +140,9 @@ class DlzCreatorInstance extends InstanceBase<ModuleConfig> {
 		const feedbacks = new Set<string>()
 
 		for (const key of changedKeys) {
+			if (key.endsWith('.autogain')) feedbacks.add('input_autogain')
+			if (key.endsWith('.mixminus')) feedbacks.add('channel_mixminus')
+			if (key === 'usb' || key === 'sd') feedbacks.add('storage_available')
 			if (key.endsWith('.mute')) feedbacks.add('channel_mute').add('aux_send_mute')
 			if (key.endsWith('.solo')) feedbacks.add('channel_solo')
 			if (key.endsWith('.procBypass')) feedbacks.add('channel_proc_bypass')

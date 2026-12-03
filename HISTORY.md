@@ -1,5 +1,25 @@
 # History
 
+## v1.1.0
+
+- Wait for a full mixer snapshot before enabling control; invalidate stale state on disconnect
+- Separate pending writes from reported state, read changes back, and serialize relative controls
+- Correlate command responses with request IDs, report timeouts, and reject pending requests on disconnect
+- Filter unsupported sample mute and master solo controls, including saved actions and presets
+- Validate action options at runtime and protect formatting and deletion with explicit confirmation
+- Correct native wire units for trim, EQ, dynamics, sends, FX timing, feedback, and master delay
+- Correct high-pass slope values, one-based channel colors, snapshot reset, and Bluetooth disconnect commands
+- Add recording continue, media seek/file selection/directory listing, pad release/configuration/sample loading, input auto gain, mix-minus, Alt mode, snapshot/preset management, and processing-preset recall
+- Add connection and command diagnostics, list result variables, storage/auto-gain/mix-minus feedbacks, and new presets
+- Make presets follow the instance label and release pads on button-up
+- Detect models from channel structure before falling back to the device name
+- Add automated protocol regression tests and run them in CI
+- Filter optional de-esser bypass and mix-minus controls using the connected firmware's reported parameters
+- Verify read-only state/list queries and reconnection against DLZ Creator build 1731; visually confirm and restore channel-color control on hardware
+- Update to Companion API 1.15 (requires Companion 5.1.2+) while retaining the Node 22 runtime
+- Update compatible dependencies and TypeScript from 5.7.3 to 6.0.3
+- Use build-populated manifest versions and require explicit confirmation before formatting storage or deleting snapshots/presets
+
 ## v1.0.5
 
 - Changes as required by BitFocus, no functional changes

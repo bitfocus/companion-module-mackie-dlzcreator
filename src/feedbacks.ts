@@ -1,9 +1,13 @@
 import { combineRgb, type CompanionFeedbackDefinitions } from '@companion-module/base'
 import type { DlzState } from './state.js'
+import type { DlzConnection } from './connection.js'
 import { RecState, PlayerState, BtStatus, SAMPLE_COLORS } from './constants.js'
 import { formatDb } from './utils.js'
 import {
 	getAllChannelChoices,
+	getReportedChannelChoices,
+	getMuteChannelChoices,
+	getSoloChannelChoices,
 	getInputChannelChoices,
 	getEqChannelChoices,
 	getCompChannelChoices,
@@ -27,10 +31,73 @@ const COLOR_ORANGE = combineRgb(255, 128, 0)
 const COLOR_BLUE = combineRgb(0, 128, 255)
 const COLOR_GRAY = combineRgb(128, 128, 128)
 
-export function GetFeedbacks(state: DlzState): CompanionFeedbackDefinitions {
+export function GetFeedbacks(state: DlzState, connection?: DlzConnection): CompanionFeedbackDefinitions {
 	const model = state.model
 
-	return {
+	const feedbacks: CompanionFeedbackDefinitions = {
+		connection_ready: {
+			type: 'boolean',
+			name: 'Connection: Synchronized',
+			description: 'Mixer state has been synchronized',
+			options: [],
+			defaultStyle: { bgcolor: COLOR_GREEN, color: COLOR_BLACK },
+			callback: () => connection?.ready ?? state.available,
+		},
+		connection_pending: {
+			type: 'boolean',
+			name: 'Connection: Writes Pending',
+			description: 'State changes are awaiting server readback',
+			options: [],
+			defaultStyle: { bgcolor: COLOR_YELLOW, color: COLOR_BLACK },
+			callback: () => (connection?.pendingWrites ?? 0) > 0,
+		},
+		connection_command_error: {
+			type: 'boolean',
+			name: 'Connection: Last Command Error',
+			description: 'Last request timed out, was rejected or interrupted',
+			options: [],
+			defaultStyle: { bgcolor: COLOR_RED, color: COLOR_WHITE },
+			callback: () => ['timeout', 'rejected', 'interrupted'].includes(String(connection?.diagnostics.command_status)),
+		},
+		input_autogain: {
+			type: 'boolean',
+			name: 'Input: Auto Gain Running',
+			description: 'Input auto gain is active',
+			options: [
+				{ type: 'dropdown', id: 'channel', label: 'Input', choices: getInputChannelChoices(model), default: 'i.0.' },
+			],
+			defaultStyle: { bgcolor: COLOR_YELLOW, color: COLOR_BLACK },
+			callback: (event) => state.getBool(`${event.options.channel}autogain`),
+		},
+		channel_mixminus: {
+			type: 'boolean',
+			name: 'Channel: Mix-Minus',
+			description: 'Mix-minus is enabled',
+			options: [
+				{ type: 'dropdown', id: 'channel', label: 'Channel', choices: getAllChannelChoices(model), default: 'i.0.' },
+			],
+			defaultStyle: { bgcolor: COLOR_GREEN, color: COLOR_BLACK },
+			callback: (event) => state.getBool(`${event.options.channel}mixminus`),
+		},
+		storage_available: {
+			type: 'boolean',
+			name: 'Storage: Available',
+			description: 'Selected recording medium is inserted',
+			options: [
+				{
+					type: 'dropdown',
+					id: 'medium',
+					label: 'Medium',
+					choices: [
+						{ id: 'usb', label: 'USB' },
+						{ id: 'sd', label: 'SD' },
+					],
+					default: 'usb',
+				},
+			],
+			defaultStyle: { bgcolor: COLOR_GREEN, color: COLOR_BLACK },
+			callback: (event) => state.getNumber(event.options.medium as string) === 1,
+		},
 		// ── Channel Mute ──────────────────────────────────────────────
 		channel_mute: {
 			type: 'boolean',
@@ -41,7 +108,7 @@ export function GetFeedbacks(state: DlzState): CompanionFeedbackDefinitions {
 					type: 'dropdown',
 					id: 'channel',
 					label: 'Channel',
-					choices: getAllChannelChoices(model),
+					choices: getMuteChannelChoices(model),
 					default: 'i.0.',
 				},
 			],
@@ -65,7 +132,7 @@ export function GetFeedbacks(state: DlzState): CompanionFeedbackDefinitions {
 					type: 'dropdown',
 					id: 'channel',
 					label: 'Channel',
-					choices: getAllChannelChoices(model),
+					choices: getSoloChannelChoices(model),
 					default: 'i.0.',
 				},
 			],
@@ -89,8 +156,8 @@ export function GetFeedbacks(state: DlzState): CompanionFeedbackDefinitions {
 					type: 'dropdown',
 					id: 'channel',
 					label: 'Channel',
-					choices: getAllChannelChoices(model),
-					default: 'i.0.',
+					choices: getReportedChannelChoices(getAllChannelChoices(model), state, 'mixminus'),
+					default: 'p.0.',
 				},
 			],
 			defaultStyle: {
@@ -247,7 +314,7 @@ export function GetFeedbacks(state: DlzState): CompanionFeedbackDefinitions {
 					type: 'dropdown',
 					id: 'channel',
 					label: 'Channel',
-					choices: getDsChannelChoices(model),
+					choices: getReportedChannelChoices(getDsChannelChoices(model), state, 'ds.bypass'),
 					default: 'i.0.',
 				},
 			],
@@ -546,7 +613,7 @@ export function GetFeedbacks(state: DlzState): CompanionFeedbackDefinitions {
 			callback: (feedback) => {
 				const ch = feedback.options.channel as string
 				const colorIdx = state.getNumber(ch + 'color', 0)
-				const hex = SAMPLE_COLORS[colorIdx] || SAMPLE_COLORS[0]
+				const hex = SAMPLE_COLORS[colorIdx - 1] || '#c2c2c2'
 				const r = parseInt(hex.slice(1, 3), 16)
 				const g = parseInt(hex.slice(3, 5), 16)
 				const b = parseInt(hex.slice(5, 7), 16)
@@ -698,4 +765,17 @@ export function GetFeedbacks(state: DlzState): CompanionFeedbackDefinitions {
 			},
 		},
 	}
+	for (const [id, feedback] of Object.entries(feedbacks)) {
+		if (!feedback || id.startsWith('connection_')) continue
+		if (feedback.type === 'boolean') {
+			const callback = feedback.callback
+			feedback.callback = (event, context): ReturnType<typeof callback> =>
+				state.available ? callback(event, context) : false
+		} else if (feedback.type === 'advanced') {
+			const callback = feedback.callback
+			feedback.callback = (event, context): ReturnType<typeof callback> =>
+				state.available ? callback(event, context) : { text: '', bgcolor: COLOR_GRAY, color: COLOR_WHITE }
+		}
+	}
+	return feedbacks
 }

@@ -1,4 +1,5 @@
 import type { DropdownChoice } from '@companion-module/base'
+import type { DlzState } from './state.js'
 import {
 	type ModelType,
 	MODEL_CONFIGS,
@@ -32,6 +33,22 @@ function channelsToChoices(
 
 export function getAllChannelChoices(model: ModelType): DropdownChoice[] {
 	return channelsToChoices(getAvailableChannels, model)
+}
+
+export function getReportedChannelChoices(
+	choices: DropdownChoice[],
+	state: DlzState,
+	parameter: string,
+): DropdownChoice[] {
+	return state.initialized ? choices.filter((choice) => state.get(`${choice.id}${parameter}`) !== undefined) : choices
+}
+
+export function getMuteChannelChoices(model: ModelType): DropdownChoice[] {
+	return getAllChannelChoices(model).filter((channel) => channel.id !== 's.')
+}
+
+export function getSoloChannelChoices(model: ModelType): DropdownChoice[] {
+	return getAllChannelChoices(model).filter((channel) => channel.id !== 'm.')
 }
 
 export function getInputChannelChoices(model: ModelType): DropdownChoice[] {
@@ -92,10 +109,13 @@ export function getFxBusChoices(model: ModelType): DropdownChoice[] {
 }
 
 export function getColorChoices(): DropdownChoice[] {
-	return COLOR_LABELS.map((label, i) => ({
-		id: i.toString(),
-		label: `${label} (${SAMPLE_COLORS[i]})`,
-	}))
+	return [
+		{ id: '0', label: 'Default' },
+		...COLOR_LABELS.map((label, i) => ({
+			id: (i + 1).toString(),
+			label: `${label} (${SAMPLE_COLORS[i]})`,
+		})),
+	]
 }
 
 export function getEqBandChoices(): DropdownChoice[] {

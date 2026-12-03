@@ -2,21 +2,12 @@ import type { CompanionActionDefinitions, InstanceBase } from '@companion-module
 import type { DlzConnection } from './connection.js'
 import type { DlzState } from './state.js'
 import type { ModuleConfig } from './config.js'
-import { clamp, VtoMix, MixToV, dbToTrim, dbToEqGain, hzToEqFreq, valToEqQ } from './utils.js'
-import { dbToCompThresh, dbToCompGain, valToCompRatio, msToCompAttack, msToCompRelease, msToCompHold } from './utils.js'
-import { dbToGateThresh, dbToGateDepth, msToGateAttack, msToGateRelease, msToGateHold } from './utils.js'
-import { dbToDsThresh, hzToDsFreq, dbToDsRange } from './utils.js'
-import {
-	msToRevPredelay,
-	msToRevTime,
-	hzToRevLpf,
-	msToDelTime,
-	pctToDelFeedback,
-	hzToDelLpf,
-	msToDelay,
-} from './utils.js'
+import { clamp, VtoMix, MixToV } from './utils.js'
 import {
 	getAllChannelChoices,
+	getReportedChannelChoices,
+	getMuteChannelChoices,
+	getSoloChannelChoices,
 	getInputChannelChoices,
 	getEqChannelChoices,
 	getCompChannelChoices,
@@ -36,7 +27,11 @@ import {
 	getFxVoiceChoices,
 	getFxRobotSizeChoices,
 	getEqHpSlopeChoices,
+	getSourceChannelChoices,
+	getPadModeChoices,
+	getPadControlModeChoices,
 } from './choices.js'
+import { RecState } from './constants.js'
 
 /**
  * Resolve a toggle value: returns the new numeric state.
@@ -55,8 +50,45 @@ export function GetActions(
 	instance: InstanceBase<ModuleConfig>,
 ): CompanionActionDefinitions {
 	const model = state.model
+	type ActionDefinition = NonNullable<CompanionActionDefinitions[string]>
+	const nameOption: ActionDefinition['options'][number] = { type: 'textinput', id: 'name', label: 'Name', default: '' }
+	const confirmOption: ActionDefinition['options'][number] = {
+		type: 'checkbox',
+		id: 'confirm',
+		label: 'Confirm deletion',
+		default: false,
+	}
+	const padOptions: ActionDefinition['options'] = [
+		{ type: 'dropdown', id: 'pad', label: 'Pad', choices: getPadChoices(), default: '0' },
+	]
+	const presetTypes = ['ch', 'eq', 'comp', 'gate', 'ds', 'rev', 'del']
+	const typeOption: ActionDefinition['options'][number] = {
+		type: 'dropdown',
+		id: 'type',
+		label: 'Preset Type',
+		default: 'eq',
+		choices: presetTypes.map((id) => ({ id, label: id.toUpperCase() })),
+	}
+	const commandAction = (
+		name: string,
+		command: string,
+		options: ActionDefinition['options'] = [],
+		response = false,
+	): ActionDefinition => ({
+		name,
+		options,
+		callback: async (action) => {
+			const args = { ...action.options }
+			if (options.some((option) => 'id' in option && option.id === 'confirm') && args.confirm !== true) {
+				throw new Error('Deletion requires explicit confirmation')
+			}
+			delete args.confirm
+			if (response) await connection.requestCommand(command, args)
+			else connection.sendCommand(command, args)
+		},
+	})
 
-	return {
+	const actions: CompanionActionDefinitions = {
 		// ── Channel Fader ─────────────────────────────────────────────
 		channel_fader: {
 			name: 'Channel: Set Fader Level (dB)',
@@ -151,7 +183,7 @@ export function GetActions(
 					type: 'dropdown',
 					id: 'channel',
 					label: 'Channel',
-					choices: getAllChannelChoices(model),
+					choices: getMuteChannelChoices(model),
 					default: 'i.0.',
 				},
 				{
@@ -167,6 +199,7 @@ export function GetActions(
 				const key = ch + 'mute'
 				const raw = state.get(key)
 				const newVal = resolveToggle(action.options.value as string, raw)
+				if (Number(raw) === newVal) return
 				instance.log(
 					'debug',
 					`Mute toggle: key=${key} rawState=${JSON.stringify(raw)} (type=${typeof raw}) -> sending ${newVal}`,
@@ -183,7 +216,7 @@ export function GetActions(
 					type: 'dropdown',
 					id: 'channel',
 					label: 'Channel',
-					choices: getAllChannelChoices(model),
+					choices: getSoloChannelChoices(model),
 					default: 'i.0.',
 				},
 				{
@@ -466,7 +499,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'trim', clamp(dbToTrim(action.options.trim as number)))
+				connection.setState(ch + 'trim', action.options.trim as number)
 			},
 		},
 
@@ -559,7 +592,7 @@ export function GetActions(
 			callback: async (action) => {
 				const ch = action.options.channel as string
 				const band = action.options.band as string
-				connection.setState(ch + 'eq.' + band + '.gain', clamp(dbToEqGain(action.options.gain as number)))
+				connection.setState(ch + 'eq.' + band + '.gain', action.options.gain as number)
 			},
 		},
 
@@ -593,7 +626,7 @@ export function GetActions(
 			callback: async (action) => {
 				const ch = action.options.channel as string
 				const band = action.options.band as string
-				connection.setState(ch + 'eq.' + band + '.freq', clamp(hzToEqFreq(action.options.freq as number)))
+				connection.setState(ch + 'eq.' + band + '.freq', action.options.freq as number)
 			},
 		},
 
@@ -627,7 +660,7 @@ export function GetActions(
 			callback: async (action) => {
 				const ch = action.options.channel as string
 				const band = action.options.band as string
-				connection.setState(ch + 'eq.' + band + '.q', clamp(valToEqQ(action.options.q as number)))
+				connection.setState(ch + 'eq.' + band + '.q', action.options.q as number)
 			},
 		},
 
@@ -651,7 +684,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'eq.hp.slope', parseInt(action.options.slope as string, 10))
+				connection.setState(ch + 'eq.hp.slope', [6, 12, 24][Number(action.options.slope)])
 			},
 		},
 
@@ -703,7 +736,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'comp.thresh', clamp(dbToCompThresh(action.options.thresh as number)))
+				connection.setState(ch + 'comp.thresh', action.options.thresh as number)
 			},
 		},
 
@@ -729,7 +762,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'comp.ratio', clamp(valToCompRatio(action.options.ratio as number)))
+				connection.setState(ch + 'comp.ratio', action.options.ratio as number)
 			},
 		},
 
@@ -755,7 +788,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'comp.gain', clamp(dbToCompGain(action.options.gain as number)))
+				connection.setState(ch + 'comp.gain', action.options.gain as number)
 			},
 		},
 
@@ -781,7 +814,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'comp.attack', clamp(msToCompAttack(action.options.attack as number)))
+				connection.setState(ch + 'comp.attack', action.options.attack as number)
 			},
 		},
 
@@ -807,7 +840,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'comp.release', clamp(msToCompRelease(action.options.release as number)))
+				connection.setState(ch + 'comp.release', action.options.release as number)
 			},
 		},
 
@@ -833,7 +866,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'comp.hold', clamp(msToCompHold(action.options.hold as number)))
+				connection.setState(ch + 'comp.hold', action.options.hold as number)
 			},
 		},
 
@@ -912,7 +945,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'gate.thresh', clamp(dbToGateThresh(action.options.thresh as number)))
+				connection.setState(ch + 'gate.thresh', action.options.thresh as number)
 			},
 		},
 
@@ -938,7 +971,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'gate.depth', clamp(dbToGateDepth(action.options.depth as number)))
+				connection.setState(ch + 'gate.depth', action.options.depth as number)
 			},
 		},
 
@@ -964,7 +997,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'gate.attack', clamp(msToGateAttack(action.options.attack as number)))
+				connection.setState(ch + 'gate.attack', action.options.attack as number)
 			},
 		},
 
@@ -990,7 +1023,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'gate.release', clamp(msToGateRelease(action.options.release as number)))
+				connection.setState(ch + 'gate.release', action.options.release as number)
 			},
 		},
 
@@ -1016,7 +1049,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'gate.hold', clamp(msToGateHold(action.options.hold as number)))
+				connection.setState(ch + 'gate.hold', action.options.hold as number)
 			},
 		},
 
@@ -1028,7 +1061,7 @@ export function GetActions(
 					type: 'dropdown',
 					id: 'channel',
 					label: 'Channel',
-					choices: getDsChannelChoices(model),
+					choices: getReportedChannelChoices(getDsChannelChoices(model), state, 'ds.bypass'),
 					default: 'i.0.',
 				},
 				{
@@ -1068,7 +1101,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'ds.thresh', clamp(dbToDsThresh(action.options.thresh as number)))
+				connection.setState(ch + 'ds.thresh', action.options.thresh as number)
 			},
 		},
 
@@ -1094,7 +1127,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'ds.freq', clamp(hzToDsFreq(action.options.freq as number)))
+				connection.setState(ch + 'ds.freq', action.options.freq as number)
 			},
 		},
 
@@ -1120,7 +1153,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const ch = action.options.channel as string
-				connection.setState(ch + 'ds.range', clamp(dbToDsRange(action.options.range as number)))
+				connection.setState(ch + 'ds.range', action.options.range as number)
 			},
 		},
 
@@ -1155,7 +1188,7 @@ export function GetActions(
 			callback: async (action) => {
 				const ch = action.options.channel as string
 				const aux = action.options.aux as string
-				connection.setState(ch + `aux.${aux}.value`, clamp(MixToV(action.options.level as number)))
+				connection.setState(ch + `aux.${aux}.value`, action.options.level as number)
 			},
 		},
 
@@ -1223,7 +1256,7 @@ export function GetActions(
 			callback: async (action) => {
 				const ch = action.options.channel as string
 				const fx = action.options.fx as string
-				connection.setState(ch + `fx.${fx}.value`, clamp(MixToV(action.options.level as number)))
+				connection.setState(ch + `fx.${fx}.value`, action.options.level as number)
 			},
 		},
 
@@ -1419,7 +1452,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const bus = action.options.bus as string
-				connection.setState(`f.${bus}.predelay`, clamp(msToRevPredelay(action.options.predelay as number)))
+				connection.setState(`f.${bus}.predelay`, action.options.predelay as number)
 			},
 		},
 
@@ -1445,7 +1478,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const bus = action.options.bus as string
-				connection.setState(`f.${bus}.time`, clamp(msToRevTime(action.options.time as number)))
+				connection.setState(`f.${bus}.time`, action.options.time as number)
 			},
 		},
 
@@ -1471,7 +1504,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const bus = action.options.bus as string
-				connection.setState(`f.${bus}.lpf`, clamp(hzToRevLpf(action.options.lpf as number)))
+				connection.setState(`f.${bus}.lpf`, action.options.lpf as number)
 			},
 		},
 
@@ -1498,7 +1531,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const bus = action.options.bus as string
-				connection.setState(`f.${bus}.time`, clamp(msToDelTime(action.options.time as number)))
+				connection.setState(`f.${bus}.time`, action.options.time as number)
 			},
 		},
 
@@ -1524,7 +1557,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const bus = action.options.bus as string
-				connection.setState(`f.${bus}.feedback`, clamp(pctToDelFeedback(action.options.feedback as number)))
+				connection.setState(`f.${bus}.feedback`, action.options.feedback as number)
 			},
 		},
 
@@ -1550,7 +1583,7 @@ export function GetActions(
 			],
 			callback: async (action) => {
 				const bus = action.options.bus as string
-				connection.setState(`f.${bus}.lpf`, clamp(hzToDelLpf(action.options.lpf as number)))
+				connection.setState(`f.${bus}.lpf`, action.options.lpf as number)
 			},
 		},
 
@@ -1569,7 +1602,7 @@ export function GetActions(
 				},
 			],
 			callback: async (action) => {
-				connection.setState('m.delay', clamp(msToDelay(action.options.delay as number)))
+				connection.setState('m.delay', action.options.delay as number)
 			},
 		},
 
@@ -1654,9 +1687,9 @@ export function GetActions(
 			options: [],
 			callback: async () => {
 				const recState = state.getNumber('recState', 0)
-				if (recState === 0) {
+				if (recState === RecState.READY || recState === RecState.SAVED) {
 					connection.sendCommand('REC_START')
-				} else {
+				} else if (recState === RecState.ACTIVE || recState === RecState.PAUSED) {
 					connection.sendCommand('REC_STOP')
 				}
 			},
@@ -1756,16 +1789,8 @@ export function GetActions(
 		},
 
 		pad_stop: {
-			name: 'Sample Pad: Stop',
-			options: [
-				{
-					type: 'dropdown',
-					id: 'pad',
-					label: 'Pad',
-					choices: getPadChoices(),
-					default: '0',
-				},
-			],
+			name: 'Sample Pads: Stop All',
+			options: [],
 			callback: async () => {
 				connection.sendCommand('STOP_ACTIVE_PADS')
 			},
@@ -1842,7 +1867,7 @@ export function GetActions(
 			name: 'Snapshot: Reset to Default',
 			options: [],
 			callback: async () => {
-				connection.sendCommand('SNAP_RESET')
+				connection.sendCommand('SNAP_DEFAULT_LOAD')
 			},
 		},
 
@@ -1876,7 +1901,7 @@ export function GetActions(
 			name: 'Bluetooth: Unpair',
 			options: [],
 			callback: async () => {
-				connection.sendCommand('BT_UNPAIR')
+				connection.sendCommand('BT_PAIR_DISCONNECT')
 			},
 		},
 
@@ -1952,22 +1977,247 @@ export function GetActions(
 				connection.setState('settings.layout', action.options.layout as string)
 			},
 		},
+		rec_continue: commandAction('Recording: Continue', 'REC_CONT'),
+		bt_pair_cancel: commandAction('Bluetooth: Cancel Pairing', 'BT_PAIR_CANCEL'),
+		snap_list: commandAction('Snapshot: List', 'SNAP_LIST', [], true),
+		snap_rename: commandAction('Snapshot: Rename', 'SNAP_RENAME', [
+			nameOption,
+			{ type: 'textinput', id: 'newName', label: 'New Name', default: '' },
+		]),
+		snap_delete: commandAction('Snapshot: Delete', 'SNAP_DELETE', [nameOption, confirmOption]),
+		preset_list: commandAction('Preset: List', 'PRESET_LIST', [typeOption], true),
+		preset_read: commandAction('Preset: Read to Result Variable', 'PRESET_READ', [typeOption, nameOption], true),
+		preset_rename: commandAction('Preset: Rename', 'PRESET_RENAME', [
+			typeOption,
+			nameOption,
+			{ type: 'textinput', id: 'newName', label: 'New Name', default: '' },
+		]),
+		preset_delete: commandAction('Preset: Delete', 'PRESET_DELETE', [typeOption, nameOption, confirmOption]),
+		preset_recall: {
+			name: 'Preset: Recall Processing Preset',
+			options: [
+				{ ...typeOption, choices: ['eq', 'comp', 'gate', 'ds'].map((id) => ({ id, label: id.toUpperCase() })) },
+				{ type: 'dropdown', id: 'channel', label: 'Channel', choices: getEqChannelChoices(model), default: 'i.0.' },
+				nameOption,
+			],
+			callback: async (action) => {
+				const type = action.options.type as string
+				const channel = action.options.channel as string
+				if (type === 'ds' && !getDsChannelChoices(model).some((choice) => choice.id === channel))
+					throw new Error('Channel has no de-esser')
+				const response = await connection.requestCommand('PRESET_READ', { type, name: action.options.name })
+				const data: unknown = response.data
+				if (!data || typeof data !== 'object' || Array.isArray(data) || 'msg' in data)
+					throw new Error('Preset could not be read')
+				const values: Record<string, string | number | boolean> = {}
+				for (const [suffix, value] of Object.entries(data)) {
+					const key = `${channel}${type}.${suffix}`
+					if (!/^[a-zA-Z0-9.]+$/.test(suffix) || state.get(key) === undefined) continue
+					if (
+						typeof value !== 'string' &&
+						typeof value !== 'boolean' &&
+						(typeof value !== 'number' || !Number.isFinite(value))
+					)
+						throw new Error('Invalid preset value')
+					values[key] = value
+				}
+				if (!Object.keys(values).length) throw new Error('Preset has no supported parameters for this channel')
+				connection.setStates(values)
+			},
+		},
+		player_seek: {
+			name: 'Media Player: Seek (%)',
+			options: [{ type: 'number', id: 'position', label: 'Position (%)', default: 0, min: 0, max: 100, step: 1 }],
+			callback: async (action) => {
+				connection.sendCommand('MEDIA_SEEK', { pos: Number(action.options.position) / 100 })
+			},
+		},
+		player_select_track: {
+			name: 'Media Player: Select and Play File',
+			options: [{ type: 'textinput', id: 'path', label: 'Media Path (usb:/ or sd:/)', default: 'usb:/' }],
+			callback: async (action) => {
+				connection.sendCommand('MEDIA_SWITCH_TRACK', { path: action.options.path })
+			},
+		},
+		media_directory: commandAction(
+			'Media: List Directory',
+			'MEDIA_DIR',
+			[{ type: 'textinput', id: 'path', label: 'Directory (empty lists devices)', default: '' }],
+			true,
+		),
+		pad_release: {
+			name: 'Sample Pad: Release',
+			options: padOptions,
+			callback: async (action) => {
+				connection.sendCommand('PADPRSD', { idx: Number(action.options.pad), val: 0 })
+			},
+		},
+		pad_mode: {
+			name: 'Sample Pad: Set Mode',
+			options: [
+				...padOptions,
+				{ type: 'dropdown', id: 'mode', label: 'Mode', choices: getPadModeChoices(), default: '0' },
+			],
+			callback: async (action) => {
+				connection.setState(`B.${state.getNumber('bank')}.${action.options.pad}.mode`, Number(action.options.mode))
+			},
+		},
+		pad_control_mode: {
+			name: 'Sample Pad: Set Control Function',
+			options: [
+				...padOptions,
+				{
+					type: 'dropdown',
+					id: 'mode',
+					label: 'Control Function',
+					choices: getPadControlModeChoices(),
+					default: 'mute',
+				},
+			],
+			callback: async (action) => {
+				connection.setState(
+					`B.${state.getNumber('bank')}.${action.options.pad}.ctrl.mode`,
+					action.options.mode as string,
+				)
+			},
+		},
+		sample_load: {
+			name: 'Sample Pad: Load Audio File',
+			options: [
+				...padOptions,
+				{ type: 'textinput', id: 'path', label: 'Audio Path (usb:/ or sd:/)', default: 'usb:/' },
+			],
+			callback: async (action) => {
+				connection.sendCommand('SAMPLE_LOAD', {
+					bankKey: `B.${state.getNumber('bank')}.${action.options.pad}.`,
+					path: action.options.path,
+				})
+			},
+		},
+		input_autogain: {
+			name: 'Input: Start Auto Gain',
+			options: [
+				{ type: 'dropdown', id: 'channel', label: 'Input', choices: getInputChannelChoices(model), default: 'i.0.' },
+			],
+			callback: async (action) => {
+				connection.setState(`${action.options.channel}autogain`, 1)
+			},
+		},
+		channel_mixminus: {
+			name: 'Channel: Mix-Minus',
+			options: [
+				{
+					type: 'dropdown',
+					id: 'channel',
+					label: 'Channel',
+					choices: getReportedChannelChoices(
+						getSourceChannelChoices(model).filter((choice) => choice.id !== 's.'),
+						state,
+						'mixminus',
+					),
+					default: 'p.0.',
+				},
+				{ type: 'dropdown', id: 'value', label: 'Action', choices: getOnOffToggleChoices(), default: 'toggle' },
+			],
+			callback: async (action) => {
+				const key = `${action.options.channel}mixminus`
+				connection.setState(key, resolveToggle(action.options.value as string, state.get(key)))
+			},
+		},
+		alt_toggle: commandAction('Mixer: Toggle AutoMix / Alt Mode', 'ALT'),
+		state_refresh: {
+			name: 'Connection: Refresh Mixer State',
+			options: [],
+			callback: async () => {
+				await connection.synchronize()
+			},
+		},
 
 		// ── USB/SD Format ─────────────────────────────────────────────
 		usb_format: {
 			name: 'USB: Format',
-			options: [],
-			callback: async () => {
-				connection.sendCommand('USB_FORMAT')
+			options: [{ type: 'checkbox', id: 'confirm', label: 'Erase all files on the USB drive', default: false }],
+			callback: async (action) => {
+				if (action.options.confirm === true) connection.sendCommand('FORMAT_USB')
+				else instance.log('warn', 'USB format requires explicit confirmation in the action options')
 			},
 		},
 
 		sd_format: {
 			name: 'SD: Format',
-			options: [],
-			callback: async () => {
-				connection.sendCommand('SD_FORMAT')
+			options: [{ type: 'checkbox', id: 'confirm', label: 'Erase all files on the SD card', default: false }],
+			callback: async (action) => {
+				if (action.options.confirm === true) connection.sendCommand('FORMAT_SD')
+				else instance.log('warn', 'SD format requires explicit confirmation in the action options')
 			},
 		},
 	}
+	let queue = Promise.resolve()
+	for (const [id, definition] of Object.entries(actions)) {
+		if (!definition) continue
+		const callback = definition.callback
+		definition.callback = async (action, context) => {
+			if (!connection.ready) {
+				instance.log('warn', `${definition.name}: mixer is not synchronized`)
+				return
+			}
+			const session = connection.session
+			const priority = ['pad_release', 'pad_stop', 'rec_stop', 'player_stop', 'bt_pair_cancel'].includes(id)
+			const execute = async (): Promise<void> => {
+				if (!connection.ready || connection.session !== session) return
+				for (const option of definition.options) {
+					if (!('id' in option)) continue
+					const value = action.options[option.id]
+					if (
+						option.type === 'number' &&
+						(typeof value !== 'number' || !Number.isFinite(value) || value < option.min || value > option.max)
+					) {
+						throw new Error(`Invalid numeric option: ${option.id}`)
+					}
+					if (option.type === 'dropdown' && !option.choices.some((choice) => choice.id === value)) {
+						throw new Error(`Unsupported selection: ${option.id}`)
+					}
+					if (
+						option.type === 'textinput' &&
+						(typeof value !== 'string' ||
+							value.length > 1024 ||
+							[...value].some((character) => character.charCodeAt(0) < 32))
+					) {
+						throw new Error(`Invalid text option: ${option.id}`)
+					}
+					if (
+						option.type === 'textinput' &&
+						['name', 'newName'].includes(option.id) &&
+						(!String(value).trim() || /[/\\]/.test(String(value)))
+					) {
+						throw new Error(`A nonempty name without path separators is required: ${option.id}`)
+					}
+					if (option.type === 'textinput' && option.id === 'path') {
+						const path = String(value)
+						if (
+							!(id === 'media_directory' && path === '') &&
+							(!/^(usb|sd):[\\/]/i.test(path) || path.split(/[\\/]/).includes('..') || /\.upd(?:$|[\\/])/i.test(path))
+						) {
+							throw new Error(
+								'Only USB/SD media paths are allowed; firmware files and parent traversal are not supported',
+							)
+						}
+						if (id !== 'media_directory' && !/\.(wav|mp3|flac|aiff?|ogg|m4a)$/i.test(path))
+							throw new Error('An audio file path is required')
+					}
+				}
+				if (!priority && connection.pendingWrites) await connection.synchronize()
+				if (!connection.ready || connection.session !== session) return
+				await callback(action, context)
+				if (!priority && connection.pendingWrites) await connection.synchronize()
+			}
+			if (priority) {
+				await execute().catch((error: unknown) => instance.log('warn', `${id}: ${String(error)}`))
+				return
+			}
+			queue = queue.then(execute).catch((error: unknown) => instance.log('warn', `${id}: ${String(error)}`))
+			return queue
+		}
+	}
+	return actions
 }

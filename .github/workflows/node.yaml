@@ -48,6 +48,10 @@ jobs:
           yarn lint
         env:
           CI: true
+      - name: Run protocol regression tests
+        run: yarn test
+        env:
+          CI: true
 
   # Uncomment this to enable running unit tests
   # test:

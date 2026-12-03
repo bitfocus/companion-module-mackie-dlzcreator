@@ -1,109 +1,117 @@
 # Mackie DLZ Creator
 
-Control module for the Mackie **DLZ Creator** and **DLZ Creator XS** digital mixers.
+Control the Mackie **DLZ Creator** and **DLZ Creator XS** over the mixer's
+Socket.IO interface. No firmware modification or additional service is required.
+
+Requires Companion 5.1.2 or later (module API 1.15, Node 22 runtime).
 
 ## Configuration
 
-| Setting | Description |
-|---------|-------------|
-| **Target IP** | The IP address of your DLZ Creator. Enter the IP shown on the mixer's display under Settings → Network. |
-| **Port** | The port number (default: `80`). Normally you should not change this. |
-| **Console Model** | Select **Auto** to detect the model automatically, or choose **DLZ Creator** / **DLZ Creator XS** manually (should always be in auto). |
+Select a discovered mixer or enter its IP address and port (normally `80`).
+Use automatic model detection, or select the model manually if necessary.
+Detection uses the channel structure first and the device name as a fallback.
 
-## Supported Models
+| Model          | Inputs | Players | Virtual | Aux | FX  |
+| -------------- | ------ | ------- | ------- | --- | --- |
+| DLZ Creator    | 4      | 3       | 0       | 4   | 2   |
+| DLZ Creator XS | 2      | 2       | 2       | 2   | 2   |
 
-| Model | Inputs | Players | Virtual | Aux Buses | FX Buses |
-|-------|--------|---------|---------|-----------|----------|
-| DLZ Creator | 4 | 3 | — | 4 | 2 |
-| DLZ Creator XS | 2 | 2 | 2 | 2 | 2 |
+## Synchronization and Safety
 
-## Available Actions
+Actions are enabled only after a full state snapshot has arrived. Disconnection
+invalidates cached state and clears active feedback. Actions are not replayed
+after reconnection. Stop and pad-release actions bypass slow list requests.
 
-### Channel Controls
-- **Set Fader Level** — Set the fader position for any channel (inputs, players, sample, virtual, aux, FX, master)
-- **Adjust Fader Level** — Relative fader adjustment (step up/down in dB)
-- **Set Mute** — Mute, unmute, or toggle mute for any channel
-- **Set Solo** — Solo, unsolo, or toggle solo for any channel
-- **Set Pan** — Set pan position (L100 to R100)
-- **Set Channel Name** — Set the display name for a channel
-- **Set Channel Color** — Set the channel strip color
-- **Toggle Processing Bypass** — Bypass all channel processing
+Writes remain pending until a subsequent server snapshot is received. A value
+that differs from the requested value is logged. This readback confirms the
+server's state, not independent execution by the DSP or analog hardware.
 
-Note that when controlling the fader levels, remember that the levers are not motor controlled and that means if you touch the lever on the mixer it will reset to the lever position level and not to the software controlled setting.
+Sample-channel mute and master solo are excluded because this server explicitly
+rejects them. The same guard applies to previously saved actions. Explicit mute
+requests that already match the reported state are not resent, avoiding needless
+changes to the server's internal mute tracking. Pad-controlled mute can still
+affect the final mute state; hardware testing is recommended for combined use.
 
-### Input Channel Controls
-- **Set Input Gain** — Set input gain (0–80 dB)
-- **Toggle Phantom Power** — Enable/disable 48V phantom power
-- **Toggle Auto-Mix** — Enable/disable auto-mix for an input channel
+Formatting USB/SD storage and deleting presets/snapshots require the confirmation
+checkbox in the action options. Existing format actions without confirmation do
+nothing. There are no firmware-update or factory-reset actions.
 
-### Player / Virtual Channel Controls
-- **Set Trim** — Set trim level (−20 to +40 dB)
-- **Toggle Mix-Minus** — Enable/disable mix-minus
+## Actions
 
-### EQ Controls
-- **Set EQ Bypass** — Bypass the entire EQ section
-- **Set EQ Band Frequency** — Set EQ band frequency (20–20,000 Hz)
-- **Set EQ Band Gain** — Set EQ band gain (−15 to +15 dB)
-- **Set EQ Band Q** — Set EQ band Q (0.1–15)
-- **Set High-Pass Filter** — Enable/disable high-pass filter and set frequency
+| Category   | Controls                                                                                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Channel    | Fader in dB or normalized percent, relative fader adjustment in percent, mute, solo, pan, name, color, processing bypass, mix-minus                                                          |
+| Input      | Gain, relative gain, phantom power, auto gain, AutoMix                                                                                                                                       |
+| Processing | EQ bypass/bands/high-pass slope; compressor bypass/threshold/ratio/gain/attack/hold/release/knee; gate bypass/threshold/depth/attack/hold/release; de-esser bypass/threshold/frequency/range |
+| Routing    | Aux/FX sends, aux-send mute, aux-to-USB, aux include-FX                                                                                                                                      |
+| Effects    | FX bus type/bypass, reverb/delay timing and filters, voice/telephone enable, voice mode/pitch/robot size, master delay                                                                       |
+| Recording  | Start, stop, pause, continue, start/stop toggle, target USB/SD, multitrack                                                                                                                   |
+| Player     | Play, pause, stop, previous/next, seek in percent, select and play an audio file                                                                                                             |
+| Media      | List devices or directory contents; format USB/SD with confirmation                                                                                                                          |
+| Pads       | Press, release, stop all, bank selection/next/previous, pad mode/control function, load sample file                                                                                          |
+| Snapshots  | Save, load, default load, list, rename, delete with confirmation                                                                                                                             |
+| Presets    | List/read/rename/delete by category; recall EQ/compressor/gate/de-esser presets onto a supported channel                                                                                     |
+| Bluetooth  | Enable, pair, disconnect/unpair, cancel pairing                                                                                                                                              |
+| Utilities  | Censor, auto-ducking, fade control, AutoMix/Alt toggle, layout, state refresh                                                                                                                |
 
-### Dynamics Controls
-- **Set Compressor Bypass/Threshold/Gain/Ratio/Attack/Release**
-- **Set Gate Bypass/Threshold/Depth**
-- **Set De-esser Bypass/Threshold/Frequency**
+Media paths use `usb:/Music/Track.wav` or `sd:/Samples/Clip.wav`; directory listing
+also accepts an empty path to list devices. Firmware files, absolute system paths
+and parent traversal are rejected. File selection starts playback. Seek resumes
+playback, matching the original server behavior. Actual audio-format support
+depends on the mixer firmware.
 
-### Aux / FX Sends
-- **Set Aux Send Level** — Set aux send level for any source channel
-- **Mute Aux Send** — Mute/unmute an aux send
-- **Set FX Send Level** — Set FX send level for any source channel
+Pad configuration and sample loading apply to the currently selected bank.
+Pad presets send release on button-up, which is necessary for hold behavior.
+The stop action stops **all** active pads, not an individual selected pad.
 
-### FX Bus Controls
-- **Set FX Bypass** — Bypass an FX bus
-- **Set Delay Time/Feedback** — Adjust delay parameters
-- **Set Reverb Pre-delay/Time** — Adjust reverb parameters
+Preset read writes JSON to the result variable without applying it. Processing
+preset recall applies only parameters already present on the selected channel;
+it does not apply channel-source presets or alter phantom power/input gain.
+Snapshot contents and default-load behavior are defined by the original server;
+they do not necessarily include every fader or pad parameter.
 
-### Recording
-- **Start/Stop/Pause/Continue Recording**
+The physical faders are not motorized. Moving a fader can override a remotely
+selected level. Processing values are sent in native protocol units: dB, Hz,
+milliseconds and ratios, not normalized slider positions.
 
-### Media Player
-- **Play / Previous / Next Track**
+## Feedback and Variables
 
-### Sample Pads
-- **Trigger/Release Pad** — Trigger or release a sample pad (banks 0–7, pads 0–5)
-- **Select Bank** — Switch the active sample bank
-- **Toggle Alt Mode** — Toggle Auto-Mix / Alt mode
+Feedbacks include mute/solo, processing bypass, channel color/fader/gain,
+phantom/AutoMix/auto gain/mix-minus, recording/player/Bluetooth states, active pads,
+selected bank, effects, inserted storage, synchronized connection, pending writes
+and command errors. No active device feedback is claimed while disconnected.
 
-### Snapshots & System
-- **Save/Load Snapshot** — Save or load a named snapshot
-- **Load Default Snapshot** — Reset to default snapshot
-- **Factory Reset** — Full factory reset
-- **Bluetooth Pair/Disconnect**
+Channel variable prefixes are `i_0`, `p_0`, `v_0`, `s`, `a_0`, `f_0` and `m`.
+For example, `$(your-instance:i_0_name)`, `$(your-instance:i_0_fader_db)`,
+`$(your-instance:i_0_gain_db)` and `$(your-instance:i_0_pan)`.
+Replace `your-instance` with the module instance label. Dragged presets use
+instance-relative references.
 
-## Available Feedbacks
+Global variables include `model`, `version`, `ip`, `snapshot`, `bank` (1-based),
+`rec_state`, `rec_state_text`, `rec_time`, `rec_file`, `player_name`,
+`player_pos`, `player_length`, `player_remaining` and `bt_status_text`.
 
-- **Mute State** — Highlight when a channel is muted
-- **Solo State** — Highlight when a channel is soloed
-- **Phantom Power** — Highlight when phantom power is active
-- **EQ/Compressor/Gate/De-esser Bypass** — Show bypass state
-- **FX Bypass** — Show FX bus bypass state
-- **Recording State** — Highlight based on recording status
-- **Player State** — Show media player status
-- **Pad Active** — Highlight when a sample pad is playing
-- **Channel Color** — Match button background to channel color
-- **Auto-Mix State** — Show auto-mix enabled state
+| Diagnostic variable | Meaning                                                                                |
+| ------------------- | -------------------------------------------------------------------------------------- |
+| `connection_ready`  | 1 after successful state synchronization, otherwise 0                                  |
+| `pending_writes`    | Number of keys awaiting server readback                                                |
+| `last_sync`         | ISO timestamp of the last successful readback                                          |
+| `last_command`      | Last non-INIT command                                                                  |
+| `command_status`    | `idle`, `sent`, `waiting`, `response_received`, `rejected`, `timeout` or `interrupted` |
+| `command_result`    | Last correlated response as JSON (maximum 32000 characters)                            |
+| `command_error`     | Last correlated command error                                                          |
+| `snapshot_list`     | Last snapshot-list result as JSON                                                      |
+| `preset_list`       | Last preset-list result as JSON                                                        |
+| `media_directory`   | Last directory-list result as JSON                                                     |
 
-## Available Variables
+`sent` means only that a command was emitted. Commands known to return responses
+are correlated by ID and time out after 10 seconds. Other commands are not
+treated as successful merely because the server does not reply. List variables
+are populated by their list actions and cleared on disconnection. Diagnostic
+JSON is truncated at 32000 characters and may then be incomplete JSON.
 
-Per-channel variables are created dynamically based on the detected model:
+## Verification
 
-- `$(dlzcreator:ch_XX_name)` — Channel name
-- `$(dlzcreator:ch_XX_fader_db)` — Fader level in dB
-- `$(dlzcreator:ch_XX_mute)` — Mute state
-- `$(dlzcreator:ch_XX_pan)` — Pan position
-- `$(dlzcreator:input_X_gain_db)` — Input gain in dB
-- `$(dlzcreator:rec_state)` — Recording state
-- `$(dlzcreator:rec_time)` — Recording time
-- `$(dlzcreator:player_name)` — Current track name
-- `$(dlzcreator:firmware_version)` — Firmware version
-- `$(dlzcreator:model)` — Detected model name
-- `$(dlzcreator:current_bank)` — Active sample bank
+Run `yarn test` for isolated protocol regression tests; no mixer is contacted.
+Build and lint with `yarn build` and `yarn lint`. Reference-code analysis and
+simulated tests do not replace testing against the target firmware and hardware.
